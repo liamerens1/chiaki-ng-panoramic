@@ -4,12 +4,14 @@ Panoramic is a fourth video mode next to Normal, Stretch and Zoom. It fills an u
 screen (for example 3440×1440, 21:9) with the console's 16:9 stream **without cropping
 anything**, and puts the unavoidable extra stretch where it is least visible:
 
-- **Content-aware:** every frame, flat parts of the picture (sky, road, water, plain
-  walls) take most of the extra width, while detailed parts (characters, cars, buildings,
-  signs, HUD elements) stay close to their real proportions. The stretch follows the
-  picture while the camera pans and resets on scene cuts.
-- **Centre first:** the middle of the screen, where you look most of the time, is never
-  stretched more than the strength slider allows, whatever the content.
+- **Content-aware, but calm:** flat parts of the scene (sky, road, water, plain walls)
+  take more of the extra width, detailed parts (buildings, crowds, HUD elements) less.
+  The stretch adapts to the scene as a whole and changes slowly, over seconds, so the
+  picture never sways or wobbles. It does not chase individual moving objects: doing
+  that makes the whole picture wobble constantly.
+- **Centre first:** the middle of the picture always stays in the middle of the screen,
+  and the middle zone is never stretched more than the strength slider allows,
+  whatever the content.
 
 The vertical axis is untouched. chiaki-ng's own menus and stats are drawn on top
 afterwards and are never warped.
@@ -44,8 +46,8 @@ stream (`r` = 1.344, see below):
 | 1.10               | 1.73×        | Strong |
 | 1.00               | 2.05×        | Centre perfect, edges clearly stretched |
 
-On real scenes the stretch moves around this baseline: an empty sky or road near the
-edge may take up to about 2×, a car or character there much less.
+On real scenes the stretch settles slowly around this baseline: open water or sky on
+one side may take up to about 1.8×, a detailed side less.
 
 Judge it in motion, not on a still frame: camera pans and driving show the stretch much
 more than a static scene.
@@ -74,43 +76,49 @@ Properties:
 
 ### Content adaptation
 
-The source picture is split into 128 vertical bins. Each bin `i` gets a share `eᵢ` of the
-extra width; its local stretch is `1 + eᵢ`, and the shares add up to `128 · (r − 1)`, so
-the result always exactly fills the screen.
+The source picture is split into 128 vertical bins, 64 per half. Each bin `i` gets a
+share `eᵢ` of the extra width; its local stretch is `1 + eᵢ`. The shares of each half add
+up to `64 · (r − 1)`, so each half of the picture fills exactly its half of the screen:
+the picture always fills the screen, and its centre stays at the screen centre.
 
 1. **Detail per bin:** the average of `√max(|∂L/∂x| − 0.01, 0) + ½·√max(|∂L/∂y| − 0.01, 0)`
    over 72 rows, where `L` is luma. Horizontal detail is what horizontal stretching visibly
    changes; vertical detail counts half, so outlines of smooth round shapes (a sun, a
    face) still count. The 0.01 floor ignores gentle gradients and compression noise.
-2. **Motion:** the bin's column brightness profile is matched against the previous frame
-   in three overlapping windows (left, centre, right). The best shift per window gives a
-   smooth sideways motion field, and the importance from earlier frames is moved along it
-   before being blended with the new frame. Protection therefore follows a car or
-   character across the screen during a pan instead of lagging behind it. A frame that
-   matches nothing is treated as a scene cut and starts fresh.
-3. **Importance:** smoothed across neighbouring bins and over time; then 80 % of the
-   flattest bin's value is subtracted as the frame's noise or grain level.
-4. **Allocation:** `eᵢ ∝ wᵢ · ((1 + S) / (relᵢ + S))^a`, where `wᵢ` is the baseline curve's
+2. **Importance:** averaged over time (about a second) and across neighbouring bins; then
+   80 % of the flattest bin's value is subtracted as the frame's noise or grain level.
+3. **Allocation:** `eᵢ ∝ wᵢ · ((1 + S) / (relᵢ + S))^a`, where `wᵢ` is the baseline curve's
    extra stretch at that bin, `relᵢ` the importance relative to the frame average,
    `S = 0.25` and `a` the adaptivity (1.0). Each bin's share is capped: in the centre zone
-   at the baseline, further out at up to 4× the baseline, overall at `3 · (r − 1)`. Excess
-   from capped bins is redistributed to the others ("water-filling").
-5. **Smoothing:** the shares are smoothed across bins and over time, so the stretch never
-   changes abruptly, then turned into an output → source lookup table.
+   (the middle ~45 % each side) at the baseline, further out at up to 4× the baseline,
+   overall at `3 · (r − 1)`. Excess from capped bins is redistributed to the others in the
+   same half ("water-filling").
+4. **Calm updates:** the result is a target. The actual shares only move towards it once
+   it differs by more than a dead zone (a quarter of the average extra stretch), then at
+   2 % of the difference per frame and at most 0.0006 per bin per frame. Repeated frames
+   (the display refreshing faster than the 60 fps stream) don't count as new frames.
+5. **Lookup table:** the shares are turned into an output → source table, resampled for
+   every output pixel.
 
 With uniform detail all `relᵢ` are equal and the result is exactly the baseline curve.
+
+Why so slow: an earlier version reacted within a few frames, so it could protect a moving
+character. In real play that made the mapping change constantly (measured: grid lines
+moving 3.8 px per frame on average, up to 39 px), which reads as the whole picture
+wobbling. The calm version moves less than 0.05 px per frame on average, close to the
+fixed curve.
 
 ## How it works
 
 libplacebo renders the stream exactly as in Stretch mode: scaled linearly to the full
 window. A user shader, [`gui/res/shaders/PanoramicAdaptive.glsl`](gui/res/shaders/PanoramicAdaptive.glsl),
 then runs at libplacebo's `OUTPUT` hook stage (after colour conversion, before
-dithering) in four passes:
+dithering) in three passes:
 
-1. **Column analysis** (compute): detail and brightness profile per source column.
-2. **Motion estimate** (compute): sideways shift since the previous frame.
-3. **Solve** (compute, one work group): the steps above, ending in a lookup table.
-4. **Remap**: resamples every output pixel through the lookup table.
+1. **Column analysis** (compute): detail and a brightness profile per source column (the
+   profile only tells new frames from repeated ones).
+2. **Solve** (compute, one work group): the steps above, ending in a lookup table.
+3. **Remap**: resamples every output pixel through the lookup table.
 
 State is kept between frames in a GPU storage buffer, so nothing is read back to the
 CPU. The strength is a dynamic shader parameter, updated every frame from the slider
@@ -122,8 +130,8 @@ without recompiling the shader.
 - If the shader can't run on the GPU, libplacebo disables it and chiaki-ng falls back to
   [`PanoramicStretch.glsl`](gui/res/shaders/PanoramicStretch.glsl), the baseline curve as a
   single pass, and logs a warning.
-- Cost, measured at 3440×1440: about 0.17 ms of GPU time per frame (the baseline curve
-  alone: about 0.05 ms).
+- Cost, measured at 3440×1440 on an RTX 3070 Ti: about 0.27 ms of GPU time per frame
+  (the baseline curve alone: about 0.09 ms).
 
 The image is resampled twice (the linear upscale, then the remap). If that looks
 visibly soft, a single-pass remap from the source resolution is a possible next step.
@@ -132,9 +140,10 @@ visibly soft, a single-pass remap from the source resolution is a possible next 
 
 1. Normal, Stretch and Zoom look and behave exactly as before.
 2. Panoramic fills the screen; the centre looks natural at 1.18.
-3. Flat areas (sky, road) take visibly more stretch than characters and cars, and that
-   protection follows them during camera pans without wobbling.
-4. A scene cut (camera change, menu) settles within a few frames.
+3. Nothing sways or wobbles: standing still, walking and panning, the picture's shape
+   only changes slowly, if at all.
+4. In open scenes (coast, sky, open road) the open side takes visibly more of the
+   stretch than the detailed side after a few seconds.
 5. The slider changes the strength live, and the value survives a restart.
 6. Ctrl+P toggles Panoramic ↔ Normal.
 7. Window mode (not fullscreen) and resizing still look right.
