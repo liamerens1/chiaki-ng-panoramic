@@ -171,8 +171,10 @@ void hook()
 // Share of the flattest column's detail treated as the frame's noise level
 #define BASE_SHARE 0.8
 // Half-width (in |2u - 1|) of the centre zone that is never stretched beyond the fixed
-// curve, and how many times the fixed curve's extra stretch flat areas may take outside it
-#define CENTRE_ZONE 0.3
+// curve (a third-person player character is usually in it, and plain clothing reads as
+// flat), and how many times the fixed curve's extra stretch flat areas may take towards
+// the edges
+#define CENTRE_ZONE 0.45
 #define EDGE_EXTRA 3.0
 // Exponential smoothing per frame for the importance map and the stretch profile
 #define IMP_RATE 0.3
@@ -345,7 +347,7 @@ void hook()
     float a = w * g;
     // The centre, where the eye mostly is, never gets more stretch than the fixed
     // curve gives it; towards the edges flat areas may take several times more
-    float z = smoothstep(CENTRE_ZONE, CENTRE_ZONE + 0.5, abs(2.0 * u - 1.0));
+    float z = smoothstep(CENTRE_ZONE, 1.0, abs(2.0 * u - 1.0));
     float bin_cap = min(cap, w * (1.0 + EDGE_EXTRA * z));
     barrier();
     s_val[i] = a;
