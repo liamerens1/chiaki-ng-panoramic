@@ -2684,6 +2684,7 @@ QmlMainWindow::~QmlMainWindow()
     pl_mpv_user_shader_destroy(&fsr_hook);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_8);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_16);
+    pl_mpv_user_shader_destroy(&panoramic_hook);
     if (render_backend == RenderBackend::Vulkan) {
         pl_vulkan_destroy(&placebo_vulkan);
         pl_vk_inst_destroy(&placebo_vk_inst);
@@ -2861,6 +2862,17 @@ void QmlMainWindow::setZoomFactor(float factor)
 {
     zoom_factor = factor;
     emit zoomFactorChanged();
+}
+
+float QmlMainWindow::panoramicStretch() const
+{
+    return panoramic_stretch;
+}
+
+void QmlMainWindow::setPanoramicStretch(float stretch)
+{
+    panoramic_stretch = stretch;
+    emit panoramicStretchChanged();
 }
 
 QmlMainWindow::VideoPreset QmlMainWindow::videoPreset() const
@@ -5328,6 +5340,13 @@ renderer_backend_ready:
     this->fsr_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSR.glsl"));
     this->fsrcnnx_hook_8 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_8-0-4-1.glsl"));
     this->fsrcnnx_hook_16 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_16-0-4-1.glsl"));
+    this->panoramic_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/PanoramicStretch.glsl"));
+    for (int i = 0; panoramic_hook && i < panoramic_hook->num_parameters; i++) {
+        if (qstrcmp(panoramic_hook->parameters[i].name, "center_stretch") == 0)
+            panoramic_center_stretch = panoramic_hook->parameters[i].data;
+    }
+    if (panoramic_hook && !panoramic_center_stretch)
+        qCWarning(chiakiGui) << "Panoramic shader has no center_stretch parameter";
 
 
     switch (settings->GetPlaceboPreset()) {
@@ -7507,6 +7526,7 @@ void QmlMainWindow::render()
             pl_rect2df_aspect_copy(&target_frame.crop, &crop, 0.0);
             break;
         case VideoMode::Stretch:
+        case VideoMode::Panoramic:
             // Nothing to do, target.crop already covers the full image
             break;
         case VideoMode::Zoom:
@@ -7539,7 +7559,7 @@ void QmlMainWindow::render()
                                                fsr_hook, fsrcnnx_hook_8, fsrcnnx_hook_16);
         }
     }
-    const struct pl_hook *active_hooks[] = {fsrcnnx_hook};
+    const struct pl_hook *active_hooks[] = {fsrcnnx_hook, nullptr};
     if (fsrcnnx_hook) {
         params.hooks = active_hooks;
         params.num_hooks = 1;
@@ -7575,6 +7595,15 @@ void QmlMainWindow::render()
         default:
             break;
         }
+    }
+    // Runs at the OUTPUT stage, after any spatial upscaler, on the full-target stretched image
+    if (video_mode == VideoMode::Panoramic && panoramic_hook) {
+        if (panoramic_center_stretch)
+            panoramic_center_stretch->f = qBound(0.9f, panoramic_stretch, 2.5f);
+        const int num_hooks = fsrcnnx_hook ? 1 : 0;
+        active_hooks[num_hooks] = panoramic_hook;
+        params.hooks = active_hooks;
+        params.num_hooks = num_hooks + 1;
     }
 
     for (int i = 0; i < frame_mix.num_frames; i++) {

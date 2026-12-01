@@ -62,6 +62,7 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(bool loadingTransitionComplete READ loadingTransitionComplete NOTIFY loadingTransitionCompleteChanged)
     Q_PROPERTY(VideoMode videoMode READ videoMode WRITE setVideoMode NOTIFY videoModeChanged)
     Q_PROPERTY(float ZoomFactor READ zoomFactor WRITE setZoomFactor NOTIFY zoomFactorChanged)
+    Q_PROPERTY(float PanoramicStretch READ panoramicStretch WRITE setPanoramicStretch NOTIFY panoramicStretchChanged)
     Q_PROPERTY(VideoPreset videoPreset READ videoPreset WRITE setVideoPreset NOTIFY videoPresetChanged)
     Q_PROPERTY(bool directStream READ directStream NOTIFY directStreamChanged)
     Q_PROPERTY(int runtimeRendererBackend READ runtimeRendererBackend CONSTANT)
@@ -88,7 +89,8 @@ public:
     enum class VideoMode {
         Normal,
         Stretch,
-        Zoom
+        Zoom,
+        Panoramic
     };
     Q_ENUM(VideoMode);
 
@@ -124,6 +126,9 @@ public:
 
     float zoomFactor() const;
     void setZoomFactor(float factor);
+
+    float panoramicStretch() const;
+    void setPanoramicStretch(float stretch);
 
     double queueDepthAverage() const;
     double pendingFrameAge() const;
@@ -175,6 +180,7 @@ signals:
     void keepVideoChanged();
     void videoModeChanged();
     void zoomFactorChanged();
+    void panoramicStretchChanged();
     void videoPresetChanged();
     void menuRequested();
     void directStreamChanged();
@@ -321,6 +327,7 @@ private:
     bool going_full = false;
     VideoMode video_mode = VideoMode::Normal;
     float zoom_factor = 0;
+    float panoramic_stretch = 1.18f;
     VideoPreset video_preset = VideoPreset::HighQuality;
     Settings *settings = {};
 
@@ -465,6 +472,8 @@ private:
     const struct pl_hook *fsr_hook = nullptr;
     const struct pl_hook *fsrcnnx_hook_8 = nullptr;
     const struct pl_hook *fsrcnnx_hook_16 = nullptr;
+    const struct pl_hook *panoramic_hook = nullptr;
+    pl_var_data *panoramic_center_stretch = nullptr;
 
     struct {
         PFN_vkGetDeviceProcAddr vkGetDeviceProcAddr;
