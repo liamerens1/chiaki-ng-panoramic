@@ -2437,6 +2437,17 @@ static const struct pl_hook *load_mpv_hook(pl_gpu gpu, const QString &path)
     return hook;
 }
 
+static pl_var_data *find_hook_param(const struct pl_hook *hook, const char *name)
+{
+    for (int i = 0; hook && i < hook->num_parameters; i++) {
+        if (qstrcmp(hook->parameters[i].name, name) == 0)
+            return hook->parameters[i].data;
+    }
+    if (hook)
+        qCWarning(chiakiGui) << "Shader has no parameter" << name;
+    return nullptr;
+}
+
 static bool uses_fsrcnnx(PlaceboUpscaler upscaler)
 {
     return upscaler == PlaceboUpscaler::FSRCNNX8 || upscaler == PlaceboUpscaler::FSRCNNX16;
@@ -2685,6 +2696,7 @@ QmlMainWindow::~QmlMainWindow()
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_8);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_16);
     pl_mpv_user_shader_destroy(&panoramic_hook);
+    pl_mpv_user_shader_destroy(&panoramic_adaptive_hook);
     if (render_backend == RenderBackend::Vulkan) {
         pl_vulkan_destroy(&placebo_vulkan);
         pl_vk_inst_destroy(&placebo_vk_inst);
@@ -5345,12 +5357,9 @@ renderer_backend_ready:
     this->fsrcnnx_hook_8 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_8-0-4-1.glsl"));
     this->fsrcnnx_hook_16 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_16-0-4-1.glsl"));
     this->panoramic_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/PanoramicStretch.glsl"));
-    for (int i = 0; panoramic_hook && i < panoramic_hook->num_parameters; i++) {
-        if (qstrcmp(panoramic_hook->parameters[i].name, "center_stretch") == 0)
-            panoramic_center_stretch = panoramic_hook->parameters[i].data;
-    }
-    if (panoramic_hook && !panoramic_center_stretch)
-        qCWarning(chiakiGui) << "Panoramic shader has no center_stretch parameter";
+    this->panoramic_center_stretch = find_hook_param(panoramic_hook, "center_stretch");
+    this->panoramic_adaptive_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/PanoramicAdaptive.glsl"));
+    this->panoramic_adaptive_center_stretch = find_hook_param(panoramic_adaptive_hook, "center_stretch");
 
 
     switch (settings->GetPlaceboPreset()) {
@@ -7601,12 +7610,25 @@ void QmlMainWindow::render()
             break;
         }
     }
-    // Runs at the OUTPUT stage, after any spatial upscaler, on the full-target stretched image
-    if (video_mode == VideoMode::Panoramic && panoramic_hook) {
-        if (panoramic_center_stretch)
-            panoramic_center_stretch->f = qBound(0.9f, panoramic_stretch, 2.5f);
+    // Runs at the OUTPUT stage, after any spatial upscaler, on the full-target stretched image.
+    // libplacebo disables a hook that fails on this GPU; then fall back to the fixed curve.
+    if (video_mode == VideoMode::Panoramic && panoramic_adaptive_hook && !panoramic_adaptive_failed) {
+        const struct pl_render_errors errors = pl_renderer_get_errors(placebo_renderer);
+        for (int i = 0; i < errors.num_disabled_hooks; i++) {
+            if (errors.disabled_hooks[i] == panoramic_adaptive_hook->signature) {
+                qCWarning(chiakiGui) << "Adaptive Panoramic shader failed, falling back to the fixed curve";
+                panoramic_adaptive_failed = true;
+            }
+        }
+    }
+    const bool use_adaptive = panoramic_adaptive_hook && !panoramic_adaptive_failed;
+    const struct pl_hook *pano_hook = use_adaptive ? panoramic_adaptive_hook : panoramic_hook;
+    pl_var_data *pano_center_stretch = use_adaptive ? panoramic_adaptive_center_stretch : panoramic_center_stretch;
+    if (video_mode == VideoMode::Panoramic && pano_hook) {
+        if (pano_center_stretch)
+            pano_center_stretch->f = qBound(0.9f, panoramic_stretch, 2.5f);
         const int num_hooks = fsrcnnx_hook ? 1 : 0;
-        active_hooks[num_hooks] = panoramic_hook;
+        active_hooks[num_hooks] = pano_hook;
         params.hooks = active_hooks;
         params.num_hooks = num_hooks + 1;
     }

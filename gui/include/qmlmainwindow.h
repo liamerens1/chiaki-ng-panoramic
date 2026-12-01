@@ -474,6 +474,9 @@ private:
     const struct pl_hook *fsrcnnx_hook_16 = nullptr;
     const struct pl_hook *panoramic_hook = nullptr;
     pl_var_data *panoramic_center_stretch = nullptr;
+    const struct pl_hook *panoramic_adaptive_hook = nullptr;
+    pl_var_data *panoramic_adaptive_center_stretch = nullptr;
+    bool panoramic_adaptive_failed = false;
 
     struct {
         PFN_vkGetDeviceProcAddr vkGetDeviceProcAddr;
