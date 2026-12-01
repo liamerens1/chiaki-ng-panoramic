@@ -561,7 +561,7 @@ Item {
                     if(Chiaki.window.videoMode == ChiakiWindow.VideoMode.Zoom)
                         zoomFactor
                     else
-                        stretchButton
+                        panoramicButton
                 }
                 Keys.onReturnPressed: toggled()
                 Keys.onEscapePressed: menuController.close()
@@ -604,6 +604,57 @@ Item {
             }
 
             ToolButton {
+                id: panoramicButton
+                text: qsTr("Panoramic")
+                padding: 10
+                checkable: true
+                checked: Chiaki.window.videoMode == ChiakiWindow.VideoMode.Panoramic
+                onToggled: Chiaki.window.videoMode = Chiaki.window.videoMode == ChiakiWindow.VideoMode.Panoramic ? ChiakiWindow.VideoMode.Normal : ChiakiWindow.VideoMode.Panoramic
+                KeyNavigation.left: {
+                    if(Chiaki.window.videoMode == ChiakiWindow.VideoMode.Zoom)
+                        zoomFactor
+                    else
+                        zoomButton
+                }
+                KeyNavigation.right: {
+                    if(Chiaki.window.videoMode == ChiakiWindow.VideoMode.Panoramic)
+                        panoramicStretch
+                    else
+                        stretchButton
+                }
+                Keys.onReturnPressed: toggled()
+                Keys.onEscapePressed: menuController.close()
+            }
+
+            Slider {
+                id: panoramicStretch
+                orientation: Qt.Vertical
+                from: 1
+                to: 1.34
+                Layout.preferredHeight: 100
+                stepSize: 0.01
+                visible: Chiaki.window.videoMode == ChiakiWindow.VideoMode.Panoramic
+                value: Chiaki.window.PanoramicStretch
+                onMoved: {
+                    Chiaki.window.PanoramicStretch = value
+                    Chiaki.settings.sPanoramicStretch = value
+                }
+                Label {
+                    anchors {
+                        top: parent.bottom
+                        horizontalCenter: parent.horizontalCenter
+                        leftMargin: 10
+                    }
+                    text: qsTr("%1 x Center").arg(parent.value.toFixed(2))
+                }
+            }
+
+            ToolSeparator {
+                Layout.leftMargin: -10
+                Layout.rightMargin: -10
+            }
+
+            ToolButton {
                 id: stretchButton
                 Layout.rightMargin: 50
                 text: qsTr("Stretch")
@@ -612,10 +663,10 @@ Item {
                 checked: Chiaki.window.videoMode == ChiakiWindow.VideoMode.Stretch
                 onToggled: Chiaki.window.videoMode = Chiaki.window.videoMode == ChiakiWindow.VideoMode.Stretch ? ChiakiWindow.VideoMode.Normal : ChiakiWindow.VideoMode.Stretch
                 KeyNavigation.left: {
-                    if(Chiaki.window.videoMode == ChiakiWindow.VideoMode.Zoom)
-                        zoomFactor
+                    if(Chiaki.window.videoMode == ChiakiWindow.VideoMode.Panoramic)
+                        panoramicStretch
                     else
-                        zoomButton
+                        panoramicButton
                 }
                 KeyNavigation.right: defaultButton
                 Keys.onReturnPressed: toggled()
