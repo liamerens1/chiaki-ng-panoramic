@@ -738,6 +738,16 @@ void Settings::SetZoomFactor(float factor)
 	settings.setValue("settings/zoom_factor", QString("%1").arg(factor, 0, 'f', 2));
 }
 
+float Settings::GetPanoramicStretch() const
+{
+	return settings.value("settings/panoramic_center_stretch", 1.18).toFloat();
+}
+
+void Settings::SetPanoramicStretch(float stretch)
+{
+	settings.setValue("settings/panoramic_center_stretch", QString("%1").arg(stretch, 0, 'f', 2));
+}
+
 float Settings::GetPacketLossReportedMax() const
 {
 	if (settings.contains("settings/packet_loss_reported_max"))
@@ -758,7 +768,8 @@ static const QMap<WindowType, QString> window_type_values = {
 	{ WindowType::AdjustableResolution, "Adjust Manually"},
 	{ WindowType::Fullscreen, "Fullscreen" },
 	{ WindowType::Zoom, "Zoom" },
-	{ WindowType::Stretch, "Stretch" }
+	{ WindowType::Stretch, "Stretch" },
+	{ WindowType::Panoramic, "Panoramic" }
 };
 
 WindowType Settings::GetWindowType() const

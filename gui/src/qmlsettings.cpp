@@ -643,6 +643,17 @@ void QmlSettings::setSZoomFactor(float factor)
     emit sZoomFactorChanged();
 }
 
+float QmlSettings::sPanoramicStretch() const
+{
+    return settings->GetPanoramicStretch();
+}
+
+void QmlSettings::setSPanoramicStretch(float stretch)
+{
+    settings->SetPanoramicStretch(stretch);
+    emit sPanoramicStretchChanged();
+}
+
 int QmlSettings::packetLossReportedMax() const
 {
     return static_cast<int>(settings->GetPacketLossReportedMax() * 100);
@@ -1936,6 +1947,7 @@ void QmlSettings::refreshAllKeys()
     emit customResolutionWidthChanged();
     emit customResolutionHeightChanged();
     emit sZoomFactorChanged();
+    emit sPanoramicStretchChanged();
     emit videoPresetChanged();
     emit rendererBackendChanged();
     emit vulkanDeferredSwapChanged();

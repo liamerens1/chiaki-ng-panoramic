@@ -79,7 +79,8 @@ enum class WindowType {
 	AdjustableResolution,
 	Fullscreen,
 	Zoom,
-	Stretch
+	Stretch,
+	Panoramic
 };
 
 enum class PlaceboUpscaler {
@@ -386,6 +387,9 @@ class Settings : public QObject
 
 		float GetZoomFactor() const;
 		void SetZoomFactor(float factor);
+
+		float GetPanoramicStretch() const;
+		void SetPanoramicStretch(float stretch);
 
 		float GetPacketLossReportedMax() const;
 		void SetPacketLossReportedMax(float reported_max);

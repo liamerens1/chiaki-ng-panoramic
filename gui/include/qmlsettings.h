@@ -61,6 +61,7 @@ class QmlSettings : public QObject
     Q_PROPERTY(int videoPreset READ videoPreset WRITE setVideoPreset NOTIFY videoPresetChanged)
     Q_PROPERTY(int rendererBackend READ rendererBackend WRITE setRendererBackend NOTIFY rendererBackendChanged)
     Q_PROPERTY(float sZoomFactor READ sZoomFactor WRITE setSZoomFactor NOTIFY sZoomFactorChanged)
+    Q_PROPERTY(float sPanoramicStretch READ sPanoramicStretch WRITE setSPanoramicStretch NOTIFY sPanoramicStretchChanged)
     Q_PROPERTY(int packetLossReportedMax READ packetLossReportedMax WRITE setPacketLossReportedMax NOTIFY packetLossReportedMaxChanged)
     Q_PROPERTY(QString autoConnectMac READ autoConnectMac WRITE setAutoConnectMac NOTIFY autoConnectMacChanged)
     Q_PROPERTY(bool allowJoystickBackgroundEvents READ allowJoystickBackgroundEvents WRITE setAllowJoystickBackgroundEvents NOTIFY allowJoystickBackgroundEventsChanged)
@@ -309,6 +310,9 @@ public:
 
     float sZoomFactor() const;
     void setSZoomFactor(float factor);
+
+    float sPanoramicStretch() const;
+    void setSPanoramicStretch(float stretch);
 
     int packetLossReportedMax() const;
     void setPacketLossReportedMax(int packet_loss_reported_max);
@@ -671,6 +675,7 @@ signals:
     void customResolutionWidthChanged();
     void customResolutionHeightChanged();
     void sZoomFactorChanged();
+    void sPanoramicStretchChanged();
     void videoPresetChanged();
     void rendererBackendChanged();
     void autoConnectMacChanged();

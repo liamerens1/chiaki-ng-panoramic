@@ -2719,6 +2719,10 @@ void QmlMainWindow::updateWindowType(WindowType type)
         fullscreenTime();
         setVideoMode(VideoMode::Stretch);
         break;
+    case WindowType::Panoramic:
+        fullscreenTime();
+        setVideoMode(VideoMode::Panoramic);
+        break;
     default:
         break;
     }
@@ -5371,6 +5375,7 @@ renderer_backend_ready:
         break;
     }
     setZoomFactor(settings->GetZoomFactor());
+    setPanoramicStretch(settings->GetPanoramicStretch());
 }
 
 void QmlMainWindow::drainRenderThread()
