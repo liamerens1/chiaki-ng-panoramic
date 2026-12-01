@@ -7708,6 +7708,10 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
         if (has_video)
             setVideoMode(videoMode() == VideoMode::Zoom ? VideoMode::Normal : VideoMode::Zoom);
         return true;
+    case Qt::Key_P:
+        if (has_video)
+            setVideoMode(videoMode() == VideoMode::Panoramic ? VideoMode::Normal : VideoMode::Panoramic);
+        return true;
     case Qt::Key_M:
         if (session)
             session->ToggleMute();
